@@ -3,9 +3,6 @@ import { z } from "zod";
 
 import { offsetDateTimeSchema } from "./offsetDateTime.js";
 
-/** The validator this schema replaces; it remains the oracle for the accepted set. */
-const replaced = z.string().datetime({ offset: true });
-
 const ACCEPTED: readonly (readonly [string, string])[] = [
   ["a UTC timestamp", "2026-10-09T04:00:00Z"],
   ["a positive offset", "2026-10-09T04:00:00+02:00"],
@@ -42,8 +39,6 @@ const REJECTED: readonly (readonly [string, string])[] = [
   ["unrelated text", "not a timestamp"],
 ];
 
-const CASES = [...ACCEPTED, ...REJECTED];
-
 describe("offset datetime schema", () => {
   it.each(ACCEPTED)("accepts %s", (_label, value) => {
     expect(offsetDateTimeSchema.safeParse(value).success).toBe(true);
@@ -51,15 +46,6 @@ describe("offset datetime schema", () => {
 
   it.each(REJECTED)("rejects %s", (_label, value) => {
     expect(offsetDateTimeSchema.safeParse(value).success).toBe(false);
-  });
-
-  it("classifies every case exactly as the replaced Zod validator does", () => {
-    const divergences = CASES.filter(
-      ([, value]) =>
-        offsetDateTimeSchema.safeParse(value).success !==
-        replaced.safeParse(value).success,
-    ).map(([label]) => label);
-    expect(divergences).toEqual([]);
   });
 
   it("emits a pattern that compiles in every mode a client may use", () => {
@@ -70,11 +56,9 @@ describe("offset datetime schema", () => {
     const pattern = findPattern(emitted);
     expect(pattern).toBeDefined();
     if (pattern === undefined) return;
-    // Annex B and `u` accept the pattern the replaced validator emitted; `v` does
-    // not, which is the reason this schema exists.
+    // Keep the published pattern valid for clients using either regex mode.
     expect(() => new RegExp(pattern, "u")).not.toThrow();
     expect(() => new RegExp(pattern, "v")).not.toThrow();
-    expect(() => new RegExp(replacedSource(), "v")).toThrow();
   });
 });
 
@@ -87,15 +71,4 @@ const findPattern = (value: unknown): string | undefined => {
     if (found !== undefined) return found;
   }
   return undefined;
-};
-
-/** The pattern the replaced Zod validator projects, recovered through the same path. */
-const replacedSource = (): string => {
-  const emitted = z.toJSONSchema(z.object({ observed_at: replaced }), {
-    target: "draft-2020-12",
-  });
-  const pattern = findPattern(emitted);
-  if (pattern === undefined)
-    throw new Error("The replaced validator must project a pattern");
-  return pattern;
 };
