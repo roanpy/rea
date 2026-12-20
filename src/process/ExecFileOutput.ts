@@ -5,7 +5,7 @@ import {
 
 type ExecFileOutputOptions = Omit<
   ExecFileOptionsWithBufferEncoding,
-  "encoding" | "maxBuffer"
+  "encoding" | "maxBuffer" | "shell"
 > & {
   readonly maxBuffer?: number;
   /**
@@ -125,6 +125,7 @@ export const execFileBytes = (
       [...arguments_],
       {
         ...execOptions,
+        shell: false,
         // A stoppable command's abort and timeout are handled below, because
         // execFile neither waits for the exit on abort nor kills a process
         // that ignores its timeout signal.

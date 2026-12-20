@@ -29,6 +29,24 @@ describe("execFileOutput", () => {
     expect(result.stdout.endsWith(marker)).toBe(true);
   });
 
+  it.skipIf(process.platform === "win32")(
+    "keeps shell execution disabled when an untyped caller requests it",
+    async () => {
+      const directory = await createTestTempDirectory("rea-exec-shell-");
+      const marker = join(directory, "shell-ran");
+      const options = { shell: true } as unknown as NonNullable<
+        Parameters<typeof execFileOutput>[2]
+      >;
+
+      await expect(
+        execFileOutput(`touch ${marker}`, [], options),
+      ).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      await expect(access(marker)).rejects.toMatchObject({ code: "ENOENT" });
+    },
+  );
+
   it("enforces a caller supplied output bound", async () => {
     await expect(
       execFileOutput(
